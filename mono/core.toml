@@ -1,0 +1,15 @@
+# Intellivision full bitstream. The machine is the vendored intv_core; this file is the only
+# descriptor (large core, no DFX lane): cores/intv/mono/build_mono.tcl.
+# order is a required descriptor field. This repository does not edit the TRX64U boot menu;
+# the person running the board copies intv.cor onto the stick.
+id           = "intv"
+name         = "Intellivision"
+version      = "0.0.1"
+contract     = 2
+app          = "blueprint"
+order        = 90
+delivery     = "cfw"
+experimental = true
+mono_env     = ["TRX_FEATURES=jtag"]
+sources      = ["cores/intv", ":(exclude)cores/intv/sim"]
+roms         = ["exec.bin", "grom.bin", "ecs.bin", "sp0256-012.bin", "intv.rom"]

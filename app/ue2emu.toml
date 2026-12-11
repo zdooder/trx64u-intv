@@ -1,0 +1,13 @@
+# The Intellivision core as the core application sees it in ue2emu.
+name = "intv"
+id = "INTV"
+board = "multicore"
+
+[regs]
+0x0A0 = 0x01
+
+[handover]
+core = "Intellivision"
+id = "intv"
+path = "/Usb0/cores/intv.cor"
+video = "1080p"

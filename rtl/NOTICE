@@ -1,0 +1,29 @@
+Vendored from Intv_DeMiSTified commit 2cfd1d1810225c78ad38586b8f169f19864e8a3f
+(https://github.com/robinsonb5/Intv_DeMiSTified). rtl/SHA256SUMS matches this
+tree. The machine files carry author/date banners and no licence grant of
+their own. The MiSTer wrapper intv.sv in that commit (not vendored; its
+intv_core port list is stale) says GNU GPL version 2 or any later version.
+These files are taken under that grant (GPL-2.0-or-later).
+
+Taken:
+  rtl/base/base_pack.vhd
+  rtl/intv/cp1610_pack.vhd
+  rtl/intv/cp1610.vhd
+  rtl/intv/snd.vhd
+  rtl/intv/ivoice.vhd
+  rtl/intv/stic.vhd
+  rtl/intv/intv.vhd
+
+Not taken: intv.sv, mist/, sys/, DeMiSTify, the Altera PLLs, sdram_amr.sv,
+scandoubler and video mixer, chameleon and DE10-lite tops, firmware, and
+releases/*.rbf. No ROM is copied.
+
+One local edit. cp1610.vhd's instruction trace used Quartus
+`--pragma synthesis_off` / `--pragma synthesis_on`. Those two lines are now
+`-- synthesis translate_off` / `-- synthesis translate_on`, which Vivado
+honours. The pristine file hashed
+88a85b42478b93d0a6d53d7c694d044b00675c43f3f77028490d7f10cf5b202b.
+snd.vhd and stic.vhd still `USE std.textio` and do not call it. Out-of-context
+synthesis and a routed bitstream both completed with that `USE` in place.
+
+trx/ and layer2_intv.v are written for this port and are GPL-3.0-or-later.

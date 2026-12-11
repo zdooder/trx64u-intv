@@ -1,0 +1,23 @@
+# The Intellivision app, linked from the SDK package (tools/sdk_core_app.sh).
+[app]
+name = "intv"
+desc_record = true
+desc = "intv_desc"
+toml_a = "gateware.toml"
+base_toml_a = "host.toml"
+base_blocks = ["cart_regs", "icap_id", "icap_data", "icap_enable", "icap_count", "partition", "audio_master"]
+
+[[library]]
+name = "intv"
+sources = ["intv.cc"]
+headers = ["intv_regs.h", "hk_defaults.h"]
+needs = ["pad"]
+tests = { unit = ["intv"] }
+
+[[library]]
+name = "pad"
+sources = ["pad.cc", "hidpad.cc", "pad_ops.cc", "padwiz.cc", "xinput.cc", "usb_xinput.cc", "pad_exports.cc", "pad_board.cc"]
+headers = ["pad.h", "hidpad.h", "xinput.h", "usb_xinput.h", "pad_api.h"]
+exports = [{ name = "pad", major = 1, table = "pad_table" }]
+init = "pad_lib_init"
+core = "pad_lib_core"

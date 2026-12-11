@@ -1,0 +1,257 @@
+# Registers of the Intellivision large core. tools/rtl_check.py checks them against
+# trx/intv_regs.v. The host decodes 0x101A0000-0x101AFFFF onto the core window, so an
+# app offset is the address minus 0x101A0000. Page 6 is the host pixel layer.
+[io]
+iobase = 0x10000000
+u2p_io_base = 0x10100000
+
+[identity]
+id = "INTV"
+block = "ident"
+
+[[block]]
+name = "ident"
+module = "intv_regs"
+owner = "base"
+address = 0x101A0000
+size = 0x0C
+  [[block.property]]
+  name = "id"
+  offset = 0x00
+  width = 32
+  dir = "r"
+  [[block.property]]
+  name = "caps"
+  offset = 0x04
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "caps2"
+  offset = 0x05
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "contract"
+  offset = 0x06
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "build"
+  offset = 0x08
+  width = 32
+  dir = "r"
+
+[[block]]
+name = "irq"
+module = "intv_regs"
+owner = "base"
+address = 0x101A0010
+size = 0x05
+  [[block.property]]
+  name = "irq_en"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "irq_cause"
+  offset = 0x04
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "vsync"
+    shift = 6
+    bits = 1
+    [[block.property.field]]
+    name = "flip"
+    shift = 7
+    bits = 1
+
+[[block]]
+name = "geom"
+module = "intv_regs"
+owner = "base"
+address = 0x101A0030
+size = 0x06
+  [[block.property]]
+  name = "pix_w"
+  offset = 0x00
+  width = 16
+  dir = "r"
+  [[block.property]]
+  name = "buf_lines"
+  offset = 0x02
+  width = 16
+  dir = "r"
+  [[block.property]]
+  name = "frame_lines"
+  offset = 0x04
+  width = 16
+  dir = "r"
+
+[[block]]
+name = "machine"
+module = "intv_regs"
+owner = "core"
+address = 0x101A00A0
+size = 0x05
+  [[block.property]]
+  name = "ctrl"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "reset_hold"
+    shift = 0
+    bits = 1
+  [[block.property]]
+  name = "status"
+  offset = 0x04
+  width = 8
+  dir = "r"
+    [[block.property.field]]
+    name = "held"
+    shift = 0
+    bits = 1
+
+# 0B0-0B6: one byte stream. The address is 24 bits (addr is the low 16, addr_hi the next 8).
+# A write of data queues that byte and adds 1 to the address. index 0 is the system image,
+# index 1 the cartridge. ctrl b0 is download. stat b0 is full (the write was ignored),
+# b1 is queued (bytes still in the FIFO).
+[[block]]
+name = "stream"
+module = "intv_regs"
+owner = "core"
+address = 0x101A00B0
+size = 0x07
+  [[block.property]]
+  name = "addr"
+  offset = 0x00
+  width = 16
+  dir = "rw"
+  [[block.property]]
+  name = "addr_hi"
+  offset = 0x02
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "index"
+  offset = 0x03
+  width = 8
+  dir = "rw"
+  [[block.property]]
+  name = "ctrl"
+  offset = 0x04
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "download"
+    shift = 0
+    bits = 1
+  [[block.property]]
+  name = "data"
+  offset = 0x05
+  width = 8
+  dir = "w"
+  [[block.property]]
+  name = "stat"
+  offset = 0x06
+  width = 8
+  dir = "r"
+    [[block.property.field]]
+    name = "full"
+    shift = 0
+    bits = 1
+    [[block.property.field]]
+    name = "queued"
+    shift = 1
+    bits = 1
+
+[[block]]
+name = "video"
+module = "intv_regs"
+owner = "core"
+address = 0x101A00C0
+size = 0x0C
+  [[block.property]]
+  name = "fb_latest"
+  offset = 0x00
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "frame_seq"
+  offset = 0x01
+  width = 8
+  dir = "r"
+  [[block.property]]
+  name = "fb_overruns"
+  offset = 0x02
+  width = 16
+  dir = "r"
+  [[block.property]]
+  name = "fb_base"
+  offset = 0x04
+  width = 32
+  dir = "rw"
+    [[block.property.state]]
+    name = "reset"
+    value = 0x01D00000
+  [[block.property]]
+  name = "fb_stride"
+  offset = 0x08
+  width = 32
+  dir = "rw"
+    [[block.property.state]]
+    name = "reset"
+    value = 0x00100000
+
+[[block]]
+name = "cfg"
+module = "intv_regs"
+owner = "core"
+address = 0x101A00D0
+size = 0x05
+  [[block.property]]
+  name = "ecs"
+  offset = 0x00
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "enable"
+    shift = 0
+    bits = 1
+  [[block.property]]
+  name = "voice"
+  offset = 0x01
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "enable"
+    shift = 0
+    bits = 1
+  [[block.property]]
+  name = "map"
+  offset = 0x02
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "code"
+    shift = 0
+    bits = 4
+  [[block.property]]
+  name = "format"
+  offset = 0x03
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "code"
+    shift = 0
+    bits = 2
+  [[block.property]]
+  name = "swap"
+  offset = 0x04
+  width = 8
+  dir = "rw"
+    [[block.property.field]]
+    name = "swap"
+    shift = 0
+    bits = 1

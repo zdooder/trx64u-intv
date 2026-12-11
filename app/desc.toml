@@ -1,0 +1,213 @@
+# The Intellivision's data description. tools/descrec.py compiles it into record 6 of the
+# .cor. The code that streams bytes and loads a cartridge stays in app/lib/intv.cc.
+# The register names are gateware.toml.
+toml_a = "gateware.toml"
+
+[core]
+id = "INTV"
+name = "Intellivision"
+title = "Intellivision"
+short_title = "INTV"
+folder = "intv"
+store = "Intellivision Settings"
+min_contract = 2
+reset_ms = 20
+service_op = "intv.picture"
+service_period_ms = 20
+needs_program = "Choose a cartridge (.int, .bin or .rom) in Library (F3)"
+program_ext = ".int"
+caps = ["cartridge", "pad"]
+
+# 192 x 240 is the stored frame (the STIC window is 190, padded to a multiple of 8).
+# The descriptor's pixel shape is 1..15, so 15:11 stands in for the MiSTer 760:561.
+# 192 x 3 and 240 x 3, centred on 1920 x 1080.
+[video]
+w = 192
+h = 240
+scale = 3
+x0 = 672
+y0 = 180
+aspect_x = 15
+aspect_y = 11
+fb_base = "video.fb_base.reset"
+fb_stride = "video.fb_stride.reset"
+nbuf = 4
+reg_latest = "video.fb_latest"
+reg_seq = "video.frame_seq"
+reg_fb_base = "video.fb_base"
+reg_fb_stride = "video.fb_stride"
+
+[freeze]
+reg_status = "machine.status"
+mask = 0x01
+timeout_ms = 200
+
+# One complete set is enough. Set 1 is intv.rom. Set 2 is exec.bin and grom.bin.
+# intv.rom is tried first; when it is put, the part operations do nothing.
+# Voice and ECS are optional and are filled with 0xFF when the file is absent,
+# because the loader waits until every region of the 36 KiB image has been written.
+[[rom]]
+role = "System"
+names = ["intv.rom"]
+sizes = [36864]
+set = 1
+put_op = "intv.put_system"
+
+[[rom]]
+role = "EXEC"
+names = ["exec.bin"]
+sizes = [8192]
+set = 2
+put_op = "intv.put_exec"
+
+[[rom]]
+role = "GROM"
+names = ["grom.bin"]
+sizes = [2048]
+set = 2
+put_op = "intv.put_grom"
+
+[[rom]]
+role = "Intellivoice"
+names = ["sp0256-012.bin"]
+sizes = [2048]
+put_op = "intv.put_voice"
+
+[[rom]]
+role = "ECS"
+names = ["ecs.bin"]
+sizes = [24576]
+put_op = "intv.put_ecs"
+
+[[core_setting]]
+key = "ECS"
+values = ["Off", "On"]
+default = 0
+reg_bind = { reg = "cfg.ecs", mask = 0x01, bytes = [0, 1] }
+
+[[core_setting]]
+key = "Voice"
+values = ["On", "Off"]
+default = 0
+reg_bind = { reg = "cfg.voice", mask = 0x01, bytes = [1, 0] }
+
+[[core_setting]]
+key = "Map"
+values = ["Auto", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+default = 0
+reg_bind = { reg = "cfg.map", mask = 0x0F }
+
+[[core_setting]]
+key = "Format"
+values = ["Auto", "Raw", "Intellicart"]
+default = 0
+reg_bind = { reg = "cfg.format", mask = 0x03 }
+
+[[core_setting]]
+key = "Joystick ports"
+group = "input"
+values = ["Normal", "Swapped"]
+reg_bind = { reg = "cfg.swap", mask = 0x01 }
+
+[[core_setting]]
+key = "Software Joystick"
+group = "input"
+values = ["USB Controller(s)", "Keyboard", "None"]
+default = "Keyboard"
+apply = "intv.stick"
+
+[[core_setting]]
+key = "Pad map"
+group = "input"
+values = ["Default", "Custom"]
+apply = "pad.set_map"
+
+[[task]]
+label = "Reset"
+op = "machine.cold_reset"
+closes_menu = true
+
+[[task]]
+group = "input"
+label = "Map buttons, pad 1"
+op = "menu.pad_map_1"
+
+[[task]]
+group = "input"
+label = "Map buttons, pad 2"
+op = "menu.pad_map_2"
+
+[[media]]
+name = "Cartridge"
+state = "intv.cartridge.image"
+exts = ".int,.bin,.rom"
+mount = "Run"
+
+[[filetype]]
+ext = ".int"
+  [[filetype.action]]
+  label = "Run"
+  op = "intv.run"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+[[filetype]]
+ext = ".bin"
+  [[filetype.action]]
+  label = "Run"
+  op = "intv.run"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+[[filetype]]
+ext = ".rom"
+  [[filetype.action]]
+  label = "Run"
+  op = "intv.run"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+# The console map the 2600 uses. CTRL is the modifier, so it is not a game button.
+# The number keys are the hand-controller keypad, Space is Clear, Return is Enter.
+[hotkeys]
+mod = [58, 255]
+actions = [64, 40, 43, 17, 34, 41, 255]
+pc_keys = true
+
+[pad]
+output = "joystick"
+buttons = ["Up", "Down", "Left", "Right", "Fire"]
+default = ["up", "down", "left", "right", "face_bottom"]
+
+[mount]
+names = ["Cartridge"]
+
+[[report_reg]]
+name = "CTRL"
+reg = "machine.ctrl"
+bytes = 1
+
+[[report_reg]]
+name = "STATUS"
+reg = "machine.status"
+bytes = 1
+
+[[report_reg]]
+name = "ECS"
+reg = "cfg.ecs"
+bytes = 1
+
+[[report_reg]]
+name = "VOICE"
+reg = "cfg.voice"
+bytes = 1
+
+[[report_reg]]
+name = "MAP"
+reg = "cfg.map"
+bytes = 1
+
+[[report_reg]]
+name = "FORMAT"
+reg = "cfg.format"
+bytes = 1
