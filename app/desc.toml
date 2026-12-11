@@ -19,16 +19,17 @@ program_ext = ".int"
 caps = ["cartridge", "pad"]
 
 # 192 x 240 is the stored frame (the STIC window is 190, padded to a multiple of 8).
-# The descriptor's pixel shape is 1..15, so 15:11 stands in for the MiSTer 760:561.
-# 192 x 3 and 240 x 3, centred on 1920 x 1080.
+# aspect_x : aspect_y is the pixel shape (T272), not the 760:561 display frame: a pixel is
+# wider than tall (12:7 is the nearest small ratio to 760*240 : 561*190).
+# At 1080p Integer with scale 3 on the height: about 960 x 720, centred (480, 180).
 [video]
 w = 192
 h = 240
 scale = 3
-x0 = 672
+x0 = 480
 y0 = 180
-aspect_x = 15
-aspect_y = 11
+aspect_x = 12
+aspect_y = 7
 fb_base = "video.fb_base.reset"
 fb_stride = "video.fb_stride.reset"
 nbuf = 4

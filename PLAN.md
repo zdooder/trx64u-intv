@@ -186,7 +186,7 @@ The repository exists. `rtl/` is the machine at `2cfd1d18`, with one edit: the i
 
 `layer2_intv.v` instantiates `intv_core`. `trx/intv_clk.v` makes 42.954545 MHz from `cpu_clk` (100 MHz × 47.25 / 5 / 22). The clock keeps running while the machine is held, and stops when the menu pauses a machine that is not held. `trx/intv_mem.v` is 36 KiB of system ROM and 64 KiB of cartridge RAM. `trx/intv_stream.v` carries the register-window byte stream onto `ioctl_*`; index 0 also fills the system ROM. `trx/intv_pixw.v` stores 192 × 240. `trx/intv_audio.v` samples the mono mix. `trx/intv_pad.v` drives the disc, the three action buttons, and the keypad. `trx/intv_regs.v` is the window: ID `INTV`, hold, the stream, ECS, voice, map, format, swap, and the frame buffer.
 
-`app/` is the core application. `intv.rom` is one set and `exec.bin`+`grom.bin` is the other, so either set boots. Voice and ECS are optional; a missing range is streamed as `0xFF` so the loader will accept a cartridge. The stored picture is 192×240. The description record can only express a pixel shape up to 15:15, so the aspect is 15:11 in place of 760:561.
+`app/` is the core application. `intv.rom` is one set and `exec.bin`+`grom.bin` is the other, so either set boots. Voice and ECS are optional; a missing range is streamed as `0xFF` so the loader will accept a cartridge. The stored picture is 192×240. Pixel aspect in the app is 12:7 (T272: width:height per pixel; the MiSTer 760:561 figure is the display frame, not this field).
 
 Out-of-context synthesis of `layer2_intv` completed with 0 errors (`host/build_intv_ooc/`, Vivado 2024.1). The report says 8121 slice LUTs (24.91% of the 50T) and 40.5 block RAM tiles (54%). `USE std.textio` did not stop the compile.
 

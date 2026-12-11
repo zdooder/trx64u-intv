@@ -606,7 +606,7 @@ const CoreDesc intv_desc = {
     tasks, 3,
     filetypes, 4,
     media, 1,
-    { 192, 240, 3, 672, 180, INTV_FB_ADDR, INTV_FB_STRIDE_BYTES, 4, INTV_FB_LATEST, INTV_FRAME_SEQ, INTV_FB_BASE, INTV_FB_STRIDE, 0, 0, 0, 15, 11 },
+    { 192, 240, 3, 480, 180, INTV_FB_ADDR, INTV_FB_STRIDE_BYTES, 4, INTV_FB_LATEST, INTV_FRAME_SEQ, INTV_FB_BASE, INTV_FB_STRIDE, 0, 0, 0, 12, 7 },
     { INTV_STATUS, INTV_ST_HELD, 200 },
     intv_init, intv_release, 0, 20,
     "intv.picture", 20, false,

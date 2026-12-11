@@ -74,8 +74,8 @@ int main()
     CHECK(!memcmp(intv_desc.id, "INTV", 4));
     CHECK_EQ(intv_desc.video.w, 192u);
     CHECK_EQ(intv_desc.video.h, 240u);
-    CHECK_EQ(intv_desc.video.aspect_x, 15);
-    CHECK_EQ(intv_desc.video.aspect_y, 11);
+    CHECK_EQ(intv_desc.video.aspect_x, 12);
+    CHECK_EQ(intv_desc.video.aspect_y, 7);
     CHECK_EQ(intv_desc.nroms, 5);
     CHECK_EQ(intv_desc.freeze.mask, INTV_ST_HELD);
 

@@ -98,7 +98,7 @@ Leave ECS off unless you are loading an ECS cartridge. Voice needs `sp0256-012.b
 
 ## Picture and sound
 
-NTSC master clock 42.954545 MHz. Stored frame 192 × 240 (the STIC window is 190, padded to a multiple of 8). Scale 3, centred on 1080p. The description record can only express a pixel shape up to 15:15, so the aspect is 15:11 in place of 760:561.
+NTSC master clock 42.954545 MHz. Stored frame 192 × 240 (the STIC window is 190, padded to a multiple of 8). The host pixel layer stretches each source pixel horizontally (12:7 width:height, matching the classic 760:561 frame on a 190×240 field). Scale 3 on the height, centred on 1080p.
 
 ## Not in this core
 
