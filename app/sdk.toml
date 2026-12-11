@@ -9,8 +9,8 @@ base_blocks = ["cart_regs", "icap_id", "icap_data", "icap_enable", "icap_count",
 
 [[library]]
 name = "intv"
-sources = ["intv.cc"]
-headers = ["intv_regs.h", "hk_defaults.h"]
+sources = ["intv.cc", "intv_zip.cc", "intv_tinfl.c"]
+headers = ["intv_regs.h", "intv_zip.h", "hk_defaults.h"]
 needs = ["pad"]
 tests = { unit = ["intv"] }
 

@@ -322,7 +322,7 @@ module layer2_intv (
 
     wire [7:0] vid_r, vid_g, vid_b;
     wire vid_hs, vid_vs, vid_de, vid_ce, vid_hb, vid_vb;
-    wire [15:0] aud_l, aud_r;
+    wire signed [15:0] aud_l, aud_r;
     wire [15:0] cart_addr, cart_din, cart_dout, rom_ar, rom_in;
     wire [1:0] cart_dm;
     wire cart_stb, rom_stb;
@@ -367,8 +367,8 @@ module layer2_intv (
     );
 
     intv_audio audio (
-        .intv_clk(intv_clk), .sample(aud_l),
-        .mclk(mclk), .sample_en(audio_sample_en),
+        .intv_clk(intv_clk), .sample(aud_l), .hold(hold),
+        .mclk(mclk),
         .audio_l(audio_l), .audio_r(audio_r)
     );
 

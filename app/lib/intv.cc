@@ -10,6 +10,7 @@
 #include "boot.h"
 #include "engines.h"
 #include "intv_regs.h"
+#include "intv_zip.h"
 #include "cores.h"
 #include "ops_glue.h"
 #include "hotkeys.h"
@@ -26,7 +27,11 @@ struct IntvState {
     bool open;           // download is still set from a partial system image
     bool region[4];
     char name[56];
-    char path[FS_PATH_MAX];
+    char path[FS_PATH_MAX];       // the mount spec: a file, or "<zip>|<member>" once a cartridge was chosen from a zip of several
+    char pending[FS_PATH_MAX];    // a zip whose member list is up; kept off the spec until one member is loaded
+    IntvMember mem[INTV_MEMBERS];
+    int nmem;
+    char list[INTV_MEMBERS * 64];
 };
 
 static IntvState *intv_state(CoreCtx *c)
@@ -243,6 +248,8 @@ static int load_cart(CoreCtx *c, const uint8_t *image, uint32_t n, const char *s
     hold_machine(c);
     c->program_loaded = false;
     st->path[0] = 0;
+    st->pending[0] = 0;
+    st->nmem = 0;
     stream_addr(c, 1, 0);
     st->open = true;
     if (stream_bytes(c, image, n, msg, msglen) || stream_end(c, msg, msglen)) {
@@ -256,16 +263,111 @@ static int load_cart(CoreCtx *c, const uint8_t *image, uint32_t n, const char *s
     return boot_finish(c, msg, msglen);
 }
 
-static int intv_run(CoreCtx *c, const char *path, char *msg, int msglen)
+static int load_member(CoreCtx *c, CoreFile *f, const IntvMember *m, const char *path, char *msg, int msglen)
 {
-    if (!ext_is(path, ".int") && !ext_is(path, ".bin") && !ext_is(path, ".rom")) {
-        snprintf(msg, msglen, "a cartridge is .int, .bin or .rom");
+    uint8_t *image = new uint8_t[m->raw ? m->raw : 1];
+    uint32_t got = 0;
+    int rc = intv_zip_load(f, m, image, &got, msg, msglen);
+    if (!rc) rc = load_cart(c, image, got, m->name, path, msg, msglen);
+    delete[] image;
+    return rc;
+}
+
+static void split_spec(const char *spec, char *path, int pathlen, const char **member)
+{
+    *member = 0;
+    const char *bar = strchr(spec, '|');
+    if (bar && (int)(bar - spec) < pathlen) {
+        int n = (int)(bar - spec);
+        memcpy(path, spec, (size_t)n);
+        path[n] = 0;
+        if (ext_is(path, ".zip")) {
+            if (bar[1]) *member = bar + 1;
+            return;
+        }
+    }
+    snprintf(path, pathlen, "%s", spec);
+}
+
+static int remember(char *dst, int n, const char *zip, const char *member, char *msg, int msglen)
+{
+    int w = member && member[0] ? snprintf(dst, (size_t)n, "%s|%s", zip, member) : snprintf(dst, (size_t)n, "%s", zip);
+    if (w < 0 || w >= n) {
+        snprintf(msg, msglen, "the path of the chosen cartridge does not fit");
         return 1;
     }
+    return 0;
+}
+
+static int find_member(const IntvState *st, int n, const char *name)
+{
+    for (int i = 0; i < n; i++) {
+        if (!strcmp(st->mem[i].name, name)) return i;
+    }
+    return -1;
+}
+
+static int intv_run(CoreCtx *c, const char *spec, char *msg, int msglen)
+{
+    IntvState *st = intv_state(c);
+    char path[FS_PATH_MAX];
+    const char *member = 0;
+    split_spec(spec, path, (int)sizeof(path), &member);
     MediaLoading loading(c);
     CoreFile *f = c->fs->open(path, false);
     if (!f) {
         snprintf(msg, msglen, "cannot open %s", path);
+        return 1;
+    }
+    if (ext_is(path, ".zip")) {
+        int n = 0;
+        int rc = intv_zip_list(f, st->mem, &n, msg, msglen);
+        if (rc) { c->fs->close(f); return 1; }
+        if (n == 0) {
+            c->fs->close(f);
+            snprintf(msg, msglen, "the zip has no .int, .bin or .rom image");
+            return 1;
+        }
+        if (member) {
+            int idx = find_member(st, n, member);
+            if (idx < 0) {
+                c->fs->close(f);
+                snprintf(msg, msglen, "the zip has no cartridge \"%s\"", member);
+                return 1;
+            }
+            char stored[FS_PATH_MAX];
+            IntvMember chosen = st->mem[idx];
+            if (remember(stored, (int)sizeof(stored), path, chosen.name, msg, msglen)) {
+                c->fs->close(f);
+                return 1;
+            }
+            rc = load_member(c, f, &chosen, stored, msg, msglen);
+            c->fs->close(f);
+            return rc;
+        }
+        if (n == 1) {
+            char stored[FS_PATH_MAX];
+            if (remember(stored, (int)sizeof(stored), path, 0, msg, msglen)) {
+                c->fs->close(f);
+                return 1;
+            }
+            rc = load_member(c, f, &st->mem[0], stored, msg, msglen);
+            c->fs->close(f);
+            return rc;
+        }
+        c->fs->close(f);
+        if (c->media_restoring) {
+            snprintf(msg, msglen, "the zip holds several cartridges and none was chosen");
+            return 1;
+        }
+        st->nmem = n;
+        snprintf(st->pending, sizeof(st->pending), "%s", path);
+        ops_ask_list(c, "intv.pick", 1, "Cartridge", "intv.zip.members");
+        return 0;
+    }
+    if (!ext_is(path, ".int") && !ext_is(path, ".bin") && !ext_is(path, ".rom")) {
+        c->fs->close(f);
+        snprintf(msg, msglen, "a cartridge is .int, .bin or .rom");
         return 1;
     }
     uint64_t sz = f->size();
@@ -285,11 +387,39 @@ static int intv_run(CoreCtx *c, const char *path, char *msg, int msglen)
     return rc;
 }
 
+static int intv_pick(CoreCtx *c, const char *answer, char *msg, int msglen)
+{
+    IntvState *st = intv_state(c);
+    char *end = 0;
+    long idx = answer ? strtol(answer, &end, 10) : -1;
+    if (!answer || end == answer || *end || idx < 0 || idx >= st->nmem || !st->pending[0]) {
+        snprintf(msg, msglen, "that is not one of the cartridges in the zip");
+        return 1;
+    }
+    MediaLoading loading(c);
+    CoreFile *f = c->fs->open(st->pending, false);
+    if (!f) {
+        snprintf(msg, msglen, "cannot open %s", st->pending);
+        return 1;
+    }
+    IntvMember chosen = st->mem[idx];
+    char stored[FS_PATH_MAX];
+    if (remember(stored, (int)sizeof(stored), st->pending, chosen.name, msg, msglen)) {
+        c->fs->close(f);
+        return 1;
+    }
+    int rc = load_member(c, f, &chosen, stored, msg, msglen);
+    c->fs->close(f);
+    return rc;
+}
+
 static int op_run(CoreCtx *c, const OpArgs &a, OpOut &o)
 {
     return intv_run(c, a.s(0), o.msg, o.msglen) ? OPE_FAILED : OPE_OK;
 }
 static const ArgSpec run_args[] = { ARG_PATH("path") };
+static int op_pick(CoreCtx *c, const OpArgs &a, OpOut &o) { return intv_pick(c, a.s(1), o.msg, o.msglen) ? OPE_FAILED : OPE_OK; }
+static const ArgSpec pick_args[] = { ARG_INT("phase", 0, 9), ARG_STRING("answer", 8) };
 
 static const char *const ecs_names[] = { "Off", "On" };
 static const uint8_t ecs_bytes[] = { 0, 1 };
@@ -323,14 +453,14 @@ static const Task tasks[] = {
 
 static const OpBind run_bind[] = { B_FILE("path") };
 static const FileAction actions[] = { { "Run", "intv.run", run_bind, 1, true } };
-static const FileType filetypes[] = { { ".int", actions, 1 }, { ".bin", actions, 1 }, { ".rom", actions, 1 } };
+static const FileType filetypes[] = { { ".int", actions, 1 }, { ".bin", actions, 1 }, { ".rom", actions, 1 }, { ".zip", actions, 1 } };
 
 static const char *cart_name(CoreCtx *c)
 {
     IntvState *st = intv_state(c);
     return c->program_loaded ? st->name : 0;
 }
-static const MediaSlot media[] = { { "Cartridge", "intv.cartridge.image", 0, 0, 0, 0, ".int,.bin,.rom", "Run", 0, 0 } };
+static const MediaSlot media[] = { { "Cartridge", "intv.cartridge.image", 0, 0, 0, 0, ".int,.bin,.rom,.zip", "Run", 0, 0 } };
 
 static const char *const slot_names[] = { "Cartridge" };
 static const char *slot_spec(CoreCtx *c, int)
@@ -349,10 +479,27 @@ static int slot_eject(CoreCtx *c, int, char *, int)
     IntvState *st = intv_state(c);
     st->path[0] = 0;
     st->name[0] = 0;
+    st->pending[0] = 0;
+    st->nmem = 0;
     mount_notify(c, 0);
     return 0;
 }
 static const MountSlots mount_slots = { 1, slot_names, slot_spec, slot_mount, slot_eject };
+
+static const char *zip_members(CoreCtx *c)
+{
+    IntvState *st = intv_state(c);
+    char *w = st->list;
+    int room = (int)sizeof(st->list);
+    w[0] = 0;
+    for (int i = 0; i < st->nmem && room > 1; i++) {
+        int n = snprintf(w, room, "%d\t%s\n", i, st->mem[i].name);
+        if (n < 0 || n >= room) break;
+        w += n;
+        room -= n;
+    }
+    return st->list;
+}
 
 static const int STICK_USB = 0, STICK_KEYS = 1;
 
@@ -424,9 +571,11 @@ static void intv_register(OpRegistry &r)
     r.add_op("intv.put_voice", rom_arg, 1, op_put_voice);
     r.add_op("intv.put_ecs", rom_arg, 1, op_put_ecs);
     r.add_op("intv.run", run_args, 1, op_run);
+    r.add_op("intv.pick", pick_args, 2, op_pick);
     r.add_op("intv.picture", 0, 0, op_picture);
     r.add_op("intv.stick", stick_arg, 1, op_stick);
     r.add_state("intv.cartridge.image", cart_name);
+    r.add_state("intv.zip.members", zip_members);
 }
 
 static const char *const caps[] = { "cartridge", "pad" };
@@ -455,13 +604,13 @@ const CoreDesc intv_desc = {
     roms, 5,
     settings, 7,
     tasks, 3,
-    filetypes, 3,
+    filetypes, 4,
     media, 1,
     { 192, 240, 3, 672, 180, INTV_FB_ADDR, INTV_FB_STRIDE_BYTES, 4, INTV_FB_LATEST, INTV_FRAME_SEQ, INTV_FB_BASE, INTV_FB_STRIDE, 0, 0, 0, 15, 11 },
     { INTV_STATUS, INTV_ST_HELD, 200 },
     intv_init, intv_release, 0, 20,
     "intv.picture", 20, false,
-    "Choose a cartridge (.int, .bin or .rom) in Library (F3)", ".int",
+    "Choose a cartridge (.int, .bin, .rom or .zip) in Library (F3)", ".int",
     intv_register,
     caps, 2,
     false, false, 0, 0, 0, 0, 0, 0, 0,

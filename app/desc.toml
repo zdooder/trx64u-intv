@@ -14,7 +14,7 @@ min_contract = 2
 reset_ms = 20
 service_op = "intv.picture"
 service_period_ms = 20
-needs_program = "Choose a cartridge (.int, .bin or .rom) in Library (F3)"
+needs_program = "Choose a cartridge (.int, .bin, .rom or .zip) in Library (F3)"
 program_ext = ".int"
 caps = ["cartridge", "pad"]
 
@@ -140,7 +140,7 @@ op = "menu.pad_map_2"
 [[media]]
 name = "Cartridge"
 state = "intv.cartridge.image"
-exts = ".int,.bin,.rom"
+exts = ".int,.bin,.rom,.zip"
 mount = "Run"
 
 [[filetype]]
@@ -161,6 +161,14 @@ ext = ".bin"
 
 [[filetype]]
 ext = ".rom"
+  [[filetype.action]]
+  label = "Run"
+  op = "intv.run"
+  bind = [ { arg = "path", file = true } ]
+  closes_menu = true
+
+[[filetype]]
+ext = ".zip"
   [[filetype.action]]
   label = "Run"
   op = "intv.run"

@@ -34,7 +34,7 @@ bash cores/intv/build.sh --pack-cor --bit host/build_mono_intv/intv_mono.bit --a
 
 Copy `intv.cor` to the stick (`/SD/cores/intv.cor`). This repository does not add a row to the TRX64U boot menu; starting the `.cor` from the stick is what makes the core appear. **F8** → `Return to host menu` IPROGs the host back. `logo/icon.rgb565` is a placeholder 32×32 icon.
 
-The machine stays held until a cartridge is loaded. Open **F3** Library, pick a `.int`, `.bin` or `.rom`, **RETURN**, `Run`. Home slot: `Cartridge`. The image must be **64 KiB or smaller**. Larger files are refused.
+The machine stays held until a cartridge is loaded. Open **F3** Library, pick a `.int`, `.bin`, `.rom` or `.zip`, **RETURN**, `Run`. Home slot: `Cartridge`. A `.zip` holds one or more cartridge images (same extensions inside the archive); a single match loads at once, several ask which member. The image must be **64 KiB or smaller**. Larger files are refused.
 
 ### System ROM
 
@@ -107,7 +107,6 @@ NTSC master clock 42.954545 MHz. Stored frame 192 × 240 (the STIC window is 190
 - JLP, LTO Flash, Bee3, Tutorvision, save RAM the VHDL does not already map
 - ECS as a typing keyboard
 - Analog discs
-- Zip archives
 - Save states, a printer, a cassette
 - A keypad for the right hand controller
 

@@ -13,6 +13,41 @@ extern const CoreDesc intv_desc;
 #include <cstring>
 #include <vector>
 
+static int run_file(CoreCtx *c, const char *path, char *msg, int n)
+{
+    const FileAction &a = intv_desc.filetypes[0].actions[0];
+    OpResult r;
+    int rc = ops_run_bound(c, a.op, a.bind, a.nbind, path, &r);
+    snprintf(msg, n, "%s", r.msg);
+    return rc;
+}
+
+static std::vector<uint8_t> read_file(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    std::vector<uint8_t> v;
+    if (!f) return v;
+    int ch;
+    while ((ch = fgetc(f)) != EOF) v.push_back((uint8_t)ch);
+    fclose(f);
+    return v;
+}
+
+static const char *mounted(CoreCtx *c)
+{
+    const char *s = intv_desc.mount_slots->spec(c, 0);
+    return s ? s : "";
+}
+
+static bool cart_tail(const FakeIo &io, const std::vector<uint8_t> &image)
+{
+    std::vector<uint8_t> tail;
+    for (const auto &w : io.log) {
+        if (w.reg == INTV_STR_DATA) tail.push_back(w.v);
+    }
+    return tail.size() >= image.size() && !memcmp(tail.data() + tail.size() - image.size(), image.data(), image.size());
+}
+
 static int data_writes(const FakeIo &io)
 {
     int n = 0;
@@ -103,6 +138,54 @@ int main()
     CHECK(strstr(r.msg, "64 KiB") != 0);
     CHECK_EQ(data_writes(io2), before);
     CHECK_STR(ops_state(&c2, "intv.cartridge.image"), "game.int");
+    CHECK_STR(mounted(&c2), "/usb0/game.int");
+
+    CHECK_EQ(system("python3 - <<'PY'\n"
+                    "import zipfile\n"
+                    "z=zipfile.ZipFile('/tmp/intv_one.zip','w',zipfile.ZIP_DEFLATED)\n"
+                    "z.writestr('note.txt','hello')\n"
+                    "z.writestr('carts/one.int', bytes(range(256)))\n"
+                    "z.close()\n"
+                    "z=zipfile.ZipFile('/tmp/intv_two.zip','w',zipfile.ZIP_STORED)\n"
+                    "z.writestr('readme.txt','x')\n"
+                    "z.writestr('a.int', b'AAA')\n"
+                    "z.writestr('dir/b.bin', b'BBB')\n"
+                    "z.close()\n"
+                    "z=zipfile.ZipFile('/tmp/intv_none.zip','w')\n"
+                    "z.writestr('readme.txt','x')\n"
+                    "z.close()\n"
+                    "PY"), 0);
+    fs2.put("/usb0/one.zip", read_file("/tmp/intv_one.zip"));
+    fs2.put("/usb0/two.zip", read_file("/tmp/intv_two.zip"));
+    fs2.put("/usb0/none.zip", read_file("/tmp/intv_none.zip"));
+
+    io2.log.clear();
+    CHECK_EQ(run_file(&c2, "/usb0/one.zip", msg, sizeof(msg)), 0);
+    std::vector<uint8_t> ramp;
+    for (int i = 0; i < 256; i++) ramp.push_back((uint8_t)i);
+    CHECK(cart_tail(io2, ramp));
+    CHECK_STR(ops_state(&c2, "intv.cartridge.image"), "carts/one.int");
+    CHECK_STR(mounted(&c2), "/usb0/one.zip");
+
+    CHECK(run_file(&c2, "/usb0/none.zip", msg, sizeof(msg)) != 0);
+    CHECK(strstr(msg, "no .int") != 0);
+    CHECK_STR(ops_state(&c2, "intv.cartridge.image"), "carts/one.int");
+
+    c2.want_prompt.kind = 0;
+    CHECK_EQ(run_file(&c2, "/usb0/two.zip", msg, sizeof(msg)), 0);
+    CHECK_EQ(c2.want_prompt.kind, 3);
+    CHECK_STR(c2.want_prompt.op, "intv.pick");
+    const char *rows = ops_state(&c2, "intv.zip.members");
+    CHECK(rows && strstr(rows, "a.int") && strstr(rows, "dir/b.bin") && !strstr(rows, "readme"));
+    OpIn bad[2] = { in_int("phase", 1), in_str("answer", "9") };
+    OpResult rp;
+    CHECK(ops_call(&c2, "intv.pick", bad, 2, &rp) != 0);
+    OpIn in[2] = { in_int("phase", 1), in_str("answer", "1") };
+    io2.log.clear();
+    CHECK_EQ(ops_call(&c2, "intv.pick", in, 2, &rp), 0);
+    CHECK(cart_tail(io2, std::vector<uint8_t>{'B', 'B', 'B'}));
+    CHECK_STR(ops_state(&c2, "intv.cartridge.image"), "dir/b.bin");
+    CHECK_STR(mounted(&c2), "/usb0/two.zip|dir/b.bin");
 
     printf("intv unit ok\n");
     return 0;
